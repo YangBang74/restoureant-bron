@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import Scheduler from '@/components/Scheduler.vue'
 import Header from '@/layout/Header.vue'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 
 interface DateItem {
   date: string
@@ -12,7 +13,6 @@ const data = {
   zone: ['1 этаж', '2 этаж', 'Банкетный зал'],
 }
 
-// ✅ по дефолту выбран первый
 const selectZone = ref<string[]>([data.zone[0]])
 
 const months = [
@@ -62,16 +62,63 @@ const transformDates = (dates: string[]): DateItem[] => {
 const transformedDates = transformDates(data.date)
 const selectDate = ref<string>(transformedDates[0].date)
 
-// ✅ toggle выбор зоны
 function toggleZone(zone: string) {
   if (selectZone.value.includes(zone)) {
-    // снять выбор
     selectZone.value = selectZone.value.filter((z) => z !== zone)
   } else {
-    // добавить выбор
     selectZone.value.push(zone)
   }
 }
+
+const tables = [
+  {
+    id: 1,
+    capacity: 4,
+    number: '51',
+    zone: '1 этаж',
+    orders: [
+      {
+        id: '8ed4dfd6-ed9b-4230-9399-e271d2ba00d0',
+        status: 'New',
+        start_time: '2025-04-04T12:00:47.885000+10:00',
+        end_time: '2025-04-04T20:01:41.598000+10:00',
+      },
+    ],
+    reservations: [
+      {
+        id: 1789,
+        name_for_reservation: 'Алина',
+        num_people: 4,
+        phone_number: '+79999999999',
+        status: 'Новая',
+        seating_time: '2025-04-04T12:32:47.885000+10:00',
+        end_time: '2025-04-04T19:01:41.598000+10:00',
+      },
+    ],
+  },
+]
+
+// Фильтрация таблиц по зоне и дате
+const filteredTables = computed(() => {
+  const [day, monthName] = selectDate.value.split(' ')
+  const monthIndex = months.indexOf(monthName)
+  const selectedDate = new Date(2025, monthIndex, parseInt(day))
+  selectedDate.setHours(0, 0, 0, 0)
+
+  return tables.filter((table) => {
+    // Фильтр по зоне
+    if (!selectZone.value.includes(table.zone)) return false
+
+    // Фильтр по дате
+    const hasMatchingEvent = [...table.orders, ...table.reservations].some((event) => {
+      const eventDate = new Date(event.start_time || event.seating_time)
+      eventDate.setHours(0, 0, 0, 0)
+      return eventDate.getTime() === selectedDate.getTime()
+    })
+
+    return hasMatchingEvent
+  })
+})
 </script>
 
 <template>
@@ -115,5 +162,6 @@ function toggleZone(zone: string) {
         </ul>
       </div>
     </div>
+    <Scheduler :tables="filteredTables" />
   </main>
 </template>
