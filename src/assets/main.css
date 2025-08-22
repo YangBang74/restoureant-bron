@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+@import url(https://fonts.googleapis.com/css?family=Inter:300,regular,500,600,700,800,900);
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: #1b1b1d;
+  color: #ffffff;
+}
+
+a,
+button {
+  cursor: pointer;
+}
