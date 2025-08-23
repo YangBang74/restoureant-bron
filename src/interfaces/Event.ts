@@ -13,5 +13,5 @@ export interface Event {
   source: 'order' | 'reservation'
   color: number[]
   overlapCount?: number
-  overlapIndex?: number
+  overlapIndex?: number | string
 }
