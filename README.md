@@ -1,39 +1,49 @@
-# restourant
+# Restaurant
 
-This template should help get you started developing with Vue 3 in Vite.
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
 
-## Recommended IDE Setup
+Это веб-приложение для управления бронированиями столов в ресторане или кафе. Пользователи могут просматривать бронирования по дате и зоне, а администраторы — отслеживать текущие и будущие заказы и резервации.
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+Проект построен на **Vue 3**, **TypeScript**, с использованием **Composition API** и **TailwindCSS** для стилизации.
 
-## Type Support for `.vue` Imports in TS
+---
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+## Функциональность
 
-## Customize configuration
+- Просмотр доступных столов по зонам и датам.
+- Фильтрация бронирований по выбранной дате и зоне.
+- Поддержка заказов (`orders`) и резерваций (`reservations`) с отображением времени, количества гостей и статуса.
+- Отображение событий на таймлайне с учётом перекрытий.
+- Цветовая индикация статусов бронирований:
+  - Новый / Новая — зелёный / оранжевый
+  - Пречек / Заявка — синий
+  - Закрытый / Закрыт — красный
+  - Банкет — оранжевый
+  - Живая очередь — голубой
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+---
 
-## Project Setup
+## Установка и запуск
 
-```sh
+1. Клонируйте репозиторий:
+
+```bash
+git clone https://github.com/YangBang74/restoureant-bron.git
+cd restoureant-bron
+```
+
+2. Установите зависимости:
+
+```bash
 npm install
 ```
 
-### Compile and Hot-Reload for Development
+3. Запустите локальный сервер:
 
-```sh
+```bash
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+## Или просто ссылка на превью
 
-```sh
-npm run build
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+<a href="https://restoureant-bron.vercel.app/" target="_blank">Сайт на Vercel</a>
