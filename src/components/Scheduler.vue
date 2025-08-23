@@ -8,11 +8,11 @@ const hours = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
 const rowHeight = 40
 const timelineHeight = hours.length * rowHeight
 
-const getColorForStatus = (status: string) => {
+// helper
+function getColorForStatus(status: string): [number, number, number] {
   switch (status) {
     case 'Новый':
       return [127, 215, 204]
-
     case 'Новая':
       return [255, 112, 67]
     case 'Пречек':
@@ -30,67 +30,46 @@ const getColorForStatus = (status: string) => {
   }
 }
 
-function getOriginalTime(isoString: string) {
-  const match = isoString.match(/T(\d{2}):(\d{2})/)
-  return {
-    hour: Number(match?.[1] ?? 0),
-    minute: Number(match?.[2] ?? 0),
-  }
+function getOriginalTime(iso: string) {
+  const match = iso.match(/T(\d{2}):(\d{2})/)
+  return { hour: Number(match?.[1] ?? 0), minute: Number(match?.[2] ?? 0) }
 }
 
-const getEventsForTable = (table: Tables) => {
+const getEventsForTable = (table: Tables): Event[] => {
   const events: Event[] = []
 
-  table.orders.forEach((order) => {
-    const { hour: startHour, minute: startMinute } = getOriginalTime(order.start_time)
-    const { hour: endHour, minute: endMinute } = getOriginalTime(order.end_time)
-
+  const pushEvent = (e: any, source: 'order' | 'reservation') => {
+    const { hour: startHour, minute: startMinute } = getOriginalTime(
+      source === 'order' ? e.start_time : e.seating_time,
+    )
+    const { hour: endHour, minute: endMinute } = getOriginalTime(
+      source === 'order' ? e.end_time : e.end_time,
+    )
     const duration = endHour * 60 + endMinute - (startHour * 60 + startMinute)
-
-    const event: Event = {
-      id: order.id,
+    events.push({
+      id: e.id,
       dayId: 1,
       startHour,
       startMinute,
       duration,
-      title: `Заказ`,
+      title: e.name_for_reservation || 'Заказ',
       tableNumber: table.number,
       capacity: table.capacity,
-      status: order.status,
-      color: getColorForStatus(order.status),
-      source: 'order',
-    }
-    events.push(event)
-  })
+      status: e.status,
+      color: getColorForStatus(e.status),
+      source,
+      name: e.name_for_reservation,
+      phone_number: e.phone_number,
+    })
+  }
 
-  table.reservations.forEach((reservation) => {
-    const { hour: startHour, minute: startMinute } = getOriginalTime(reservation.seating_time)
-    const { hour: endHour, minute: endMinute } = getOriginalTime(reservation.end_time)
+  table.orders.forEach((o) => pushEvent(o, 'order'))
+  table.reservations.forEach((r) => pushEvent(r, 'reservation'))
 
-    const duration = endHour * 60 + endMinute - (startHour * 60 + startMinute)
-
-    const event: Event = {
-      id: reservation.id,
-      dayId: 1,
-      startHour,
-      startMinute,
-      name: reservation.name_for_reservation,
-      duration,
-      title: reservation.name_for_reservation,
-      tableNumber: table.number,
-      phone_number: reservation.phone_number,
-      capacity: table.capacity,
-      status: reservation.status,
-      color: getColorForStatus(reservation.status),
-      source: 'reservation',
-    }
-    events.push(event)
-  })
-
-  // Обработка перекрытий
+  // calculate overlaps
   events.forEach((event, index) => {
-    let overlapCount = 1
-    let overlapIndex = 0
+    let overlapCount = 1,
+      overlapIndex = 0
     events.forEach((otherEvent, otherIndex) => {
       if (index !== otherIndex) {
         const start1 = event.startHour + event.startMinute / 60
@@ -133,12 +112,12 @@ const getEventsForTable = (table: Tables) => {
           </p>
           <p>{{ table.zone }}</p>
         </div>
-        <div class="relative" :style="{ height: `${timelineHeight}px` }">
+        <div class="relative" :style="{ height: timelineHeight + 'px' }">
           <div
             v-for="hour in hours"
             :key="hour"
             class="absolute w-full border border-white/16"
-            :style="{ top: `${(hour - hours[0]) * rowHeight}px`, height: `${rowHeight}px` }"
+            :style="{ top: (hour - hours[0]) * rowHeight + 'px', height: rowHeight + 'px' }"
           ></div>
           <EventBlock
             v-for="event in getEventsForTable(table)"
@@ -146,7 +125,7 @@ const getEventsForTable = (table: Tables) => {
             :event="event"
             :min-hour="hours[0]"
             :minutes-per-row="60"
-            :rowHeight="40"
+            :rowHeight="rowHeight"
           />
         </div>
       </div>
