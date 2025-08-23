@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import EventBlock from './EventBlock.vue'
-import { computed } from 'vue'
-import { parseISO, differenceInMinutes } from 'date-fns'
 
 interface Tables {
   id: string
@@ -10,7 +8,7 @@ interface Tables {
   zone: string
   orders: {
     id: string
-    status: 'New' | 'Bill' | 'Closed' | 'Banquet'
+    status: 'Новый' | 'Пречек' | 'Закрытый' | 'Банкет'
     start_time: string
     end_time: string
   }[]
@@ -31,11 +29,14 @@ interface Event {
   startHour: number
   startMinute: number
   duration: number
+  name?: string
   title: string
   tableNumber: string
   capacity: number
+  phone_number: string
   status: string
-  color: string
+  source: 'order' | 'reservation'
+  color: number[]
   overlapCount?: number
   overlapIndex?: number
 }
@@ -48,21 +49,23 @@ const timelineHeight = hours.length * rowHeight
 
 const getColorForStatus = (status: string) => {
   switch (status) {
-    case 'New':
+    case 'Новый':
+      return [127, 215, 204]
+
     case 'Новая':
-      return '#7FD7CC'
-    case 'Bill':
+      return [255, 112, 67] // #7FD7CC
+    case 'Пречек':
     case 'Заявка':
-      return '#2196F3'
-    case 'Closed':
+      return [33, 150, 243] // #2196F3
+    case 'Закрытый':
     case 'Закрыт':
-      return '#F44336'
-    case 'Banquet':
-      return '#B348F7'
+      return [244, 67, 54] // #F44336
+    case 'Банкет':
+      return [255, 112, 67] // #B348F7
     case 'Живая очередь':
-      return '#0097FD'
+      return [0, 151, 253] // #0097FD
     default:
-      return '#7FD7CC'
+      return [127, 215, 204] // #7FD7CC
   }
 }
 
@@ -94,8 +97,8 @@ const getEventsForTable = (table: Tables) => {
       capacity: table.capacity,
       status: order.status,
       color: getColorForStatus(order.status),
+      source: 'order', // 👈 метка
     }
-    console.log('Order event:', event) // Отладка
     events.push(event)
   })
 
@@ -110,14 +113,16 @@ const getEventsForTable = (table: Tables) => {
       dayId: 1,
       startHour,
       startMinute,
+      name: reservation.name_for_reservation,
       duration,
       title: reservation.name_for_reservation,
       tableNumber: table.number,
+      phone_number: reservation.phone_number,
       capacity: table.capacity,
       status: reservation.status,
       color: getColorForStatus(reservation.status),
+      source: 'reservation', // 👈 метка
     }
-    console.log('Reservation event:', event) // Отладка
     events.push(event)
   })
 
@@ -159,11 +164,16 @@ const getEventsForTable = (table: Tables) => {
     </div>
 
     <!-- Таблицы и события -->
-    <div class="w-full flex overflow-x-auto">
-      <div v-for="table in props.tables" :key="table.id" class="w-36 min-w-[140px] relative mr-4">
+    <div class="w-full flex">
+      <div v-for="table in props.tables" :key="table.id" class="w-30 relative">
         <!-- Заголовок таблицы -->
-        <div class="text-white/64 text-center mb-2 sticky top-0 bg-gray-900 z-10">
-          <p>#{{ table.number }} ({{ table.capacity }} чел.)</p>
+        <div class="text-white/64 text-center py-1 sticky top-0 z-10">
+          <p>
+            #<span class="text-white text-[0.8125rem]">{{ table.number }}</span> ({{
+              table.capacity
+            }}
+            чел.)
+          </p>
           <p>{{ table.zone }}</p>
         </div>
 
@@ -173,7 +183,7 @@ const getEventsForTable = (table: Tables) => {
           <div
             v-for="hour in hours"
             :key="hour"
-            class="absolute w-full border-t border-white/10"
+            class="absolute w-full border border-white/16"
             :style="{ top: `${(hour - hours[0]) * rowHeight}px`, height: `${rowHeight}px` }"
           ></div>
 

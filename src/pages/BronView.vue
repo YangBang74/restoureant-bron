@@ -1,19 +1,38 @@
 <script setup lang="ts">
 import Scheduler from '@/components/Scheduler.vue'
 import Header from '@/layout/Header.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 
 interface DateItem {
   date: string
   label: string
 }
 
-const data = {
-  date: ['4 апреля', '5 апреля', '6 апреля', '7 апреля'],
-  zone: ['1 этаж', '2 этаж', 'Банкетный зал'],
+interface Tables {
+  id: string
+  capacity: number
+  number: string
+  zone: string
+  orders: {
+    id: string
+    status: 'Новый' | 'Пречек' | 'Закрытый' | 'Банкет'
+    start_time: string
+    end_time: string
+  }[]
+  reservations: {
+    id: string | number
+    name_for_reservation: string
+    num_people: number
+    phone_number: string
+    status: 'Новая' | 'Живая очередь' | 'Заявка' | 'Открыт' | 'Закрыт'
+    seating_time: string
+    end_time: string
+  }[]
 }
 
-const selectZone = ref<string[]>([data.zone[0]])
+const data = {
+  zone: ['1 этаж', '2 этаж', 'Банкетный зал'],
+}
 
 const months = [
   'января',
@@ -32,35 +51,11 @@ const months = [
 
 const weekdays = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота']
 
-const transformDates = (dates: string[]): DateItem[] => {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+const selectZone = ref<string[]>([data.zone[0]])
+const selectDate = ref<string>('')
 
-  return dates.map((d) => {
-    const [day, monthName] = d.split(' ')
-    const monthIndex = months.indexOf(monthName)
-    const year = today.getFullYear()
-
-    const dateObj = new Date(year, monthIndex, parseInt(day))
-    dateObj.setHours(0, 0, 0, 0)
-
-    const diffDays = Math.floor((dateObj.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-
-    let label: string
-    if (diffDays === 0) {
-      label = 'Сегодня'
-    } else if (diffDays === 1) {
-      label = 'Завтра'
-    } else {
-      label = weekdays[dateObj.getDay()]
-    }
-
-    return { date: d, label }
-  })
-}
-
-const transformedDates = transformDates(data.date)
-const selectDate = ref<string>(transformedDates[0].date)
+const tables = ref<Tables[]>([])
+const transformedDates = ref<DateItem[]>([])
 
 function toggleZone(zone: string) {
   if (selectZone.value.includes(zone)) {
@@ -70,54 +65,122 @@ function toggleZone(zone: string) {
   }
 }
 
-const tables = [
-  {
-    id: 1,
-    capacity: 4,
-    number: '51',
-    zone: '1 этаж',
-    orders: [
-      {
-        id: '8ed4dfd6-ed9b-4230-9399-e271d2ba00d0',
-        status: 'New',
-        start_time: '2025-04-04T12:00:47.885000+10:00',
-        end_time: '2025-04-04T20:01:41.598000+10:00',
-      },
-    ],
-    reservations: [
-      {
-        id: 1789,
-        name_for_reservation: 'Алина',
-        num_people: 4,
-        phone_number: '+79999999999',
-        status: 'Новая',
-        seating_time: '2025-04-04T12:32:47.885000+10:00',
-        end_time: '2025-04-04T19:01:41.598000+10:00',
-      },
-    ],
-  },
-]
+// Формируем список дат на основе заказов и резерваций
+// Формируем список дат на основе заказов и резерваций
+const getAvailableDates = (tables: Tables[]): DateItem[] => {
+  const datesSet = new Set<string>()
 
-// Фильтрация таблиц по зоне и дате
+  // 1. Собираем уникальные даты в формате 'YYYY-MM-DD' для корректной сортировки
+  tables.forEach((table) => {
+    const allEvents = [...table.orders, ...table.reservations]
+    allEvents.forEach((event) => {
+      const timeStr = 'start_time' in event ? event.start_time : event.seating_time
+      if (timeStr) {
+        const d = new Date(timeStr)
+        // Приводим к формату YYYY-MM-DD, чтобы стандартная сортировка строк работала правильно
+        const year = d.getFullYear()
+        const month = String(d.getMonth() + 1).padStart(2, '0')
+        const day = String(d.getDate()).padStart(2, '0')
+        datesSet.add(`${year}-${month}-${day}`)
+      }
+    })
+  })
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  // 2. Сортируем массив дат. Стандартная сортировка строк для формата 'YYYY-MM-DD' работает идеально.
+  return Array.from(datesSet)
+    .sort()
+    .map((dateString) => {
+      // 3. После сортировки форматируем каждую дату для отображения
+      const dateObj = new Date(dateString + 'T00:00:00') // Добавляем время, чтобы избежать проблем с часовыми поясами
+
+      const dateLabel = `${dateObj.getDate()} ${months[dateObj.getMonth()]}`
+      let dayLabel = ''
+
+      const diffDays = Math.floor((dateObj.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+
+      if (diffDays === 0) {
+        dayLabel = 'Сегодня'
+      } else if (diffDays === 1) {
+        dayLabel = 'Завтра'
+      } else {
+        dayLabel = weekdays[dateObj.getDay()]
+      }
+
+      return { date: dateLabel, label: dayLabel }
+    })
+}
+
+// Фильтрация и сортировка таблиц по выбранной дате и зоне
 const filteredTables = computed(() => {
+  if (!selectDate.value) return []
+
   const [day, monthName] = selectDate.value.split(' ')
   const monthIndex = months.indexOf(monthName)
   const selectedDate = new Date(2025, monthIndex, parseInt(day))
   selectedDate.setHours(0, 0, 0, 0)
 
-  return tables.filter((table) => {
-    // Фильтр по зоне
-    if (!selectZone.value.includes(table.zone)) return false
+  return (
+    tables.value
+      .filter((table) => selectZone.value.includes(table.zone))
+      .map((table) => {
+        // Фильтруем orders по выбранной дате
+        const filteredOrders = table.orders.filter((order) => {
+          if (!order.start_time) return false
+          const d = new Date(order.start_time)
+          return (
+            d.getFullYear() === selectedDate.getFullYear() &&
+            d.getMonth() === selectedDate.getMonth() &&
+            d.getDate() === selectedDate.getDate()
+          )
+        })
 
-    // Фильтр по дате
-    const hasMatchingEvent = [...table.orders, ...table.reservations].some((event) => {
-      const eventDate = new Date(event.start_time || event.seating_time)
-      eventDate.setHours(0, 0, 0, 0)
-      return eventDate.getTime() === selectedDate.getTime()
-    })
+        // Фильтруем reservations по выбранной дате
+        const filteredReservations = table.reservations.filter((res) => {
+          if (!res.seating_time) return false
+          const d = new Date(res.seating_time)
+          return (
+            d.getFullYear() === selectedDate.getFullYear() &&
+            d.getMonth() === selectedDate.getMonth() &&
+            d.getDate() === selectedDate.getDate()
+          )
+        })
 
-    return hasMatchingEvent
-  })
+        return {
+          ...table,
+          orders: filteredOrders.sort(
+            (a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime(),
+          ),
+          reservations: filteredReservations.sort(
+            (a, b) => new Date(a.seating_time).getTime() - new Date(b.seating_time).getTime(),
+          ),
+        }
+      })
+      // Оставляем только те таблицы, у которых есть события на выбранную дату
+      .filter((table) => table.orders.length > 0 || table.reservations.length > 0)
+  )
+})
+
+// Загрузка таблиц с сервера
+const getTables = async () => {
+  try {
+    const response = await fetch('https://c8771ba3b2dc4d20.mokky.dev/item')
+    if (!response.ok) throw new Error('Network response was not ok')
+    const json = await response.json()
+    tables.value = json
+
+    // После загрузки формируем даты и выбираем первую
+    transformedDates.value = getAvailableDates(tables.value)
+    selectDate.value = transformedDates.value[0]?.date || ''
+  } catch (error) {
+    console.error('Error fetching tables:', error)
+  }
+}
+
+onMounted(() => {
+  getTables()
 })
 </script>
 
@@ -162,6 +225,7 @@ const filteredTables = computed(() => {
         </ul>
       </div>
     </div>
+
     <Scheduler :tables="filteredTables" />
   </main>
 </template>
