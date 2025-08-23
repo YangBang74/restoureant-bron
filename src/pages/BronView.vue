@@ -2,32 +2,11 @@
 import Scheduler from '@/components/Scheduler.vue'
 import Header from '@/layout/Header.vue'
 import { ref, computed, onMounted } from 'vue'
+import type { Tables } from '@/interfaces/Tables'
 
 interface DateItem {
   date: string
   label: string
-}
-
-interface Tables {
-  id: string
-  capacity: number
-  number: string
-  zone: string
-  orders: {
-    id: string
-    status: 'Новый' | 'Пречек' | 'Закрытый' | 'Банкет'
-    start_time: string
-    end_time: string
-  }[]
-  reservations: {
-    id: string | number
-    name_for_reservation: string
-    num_people: number
-    phone_number: string
-    status: 'Новая' | 'Живая очередь' | 'Заявка' | 'Открыт' | 'Закрыт'
-    seating_time: string
-    end_time: string
-  }[]
 }
 
 const data = {
@@ -65,19 +44,15 @@ function toggleZone(zone: string) {
   }
 }
 
-// Формируем список дат на основе заказов и резерваций
-// Формируем список дат на основе заказов и резерваций
 const getAvailableDates = (tables: Tables[]): DateItem[] => {
   const datesSet = new Set<string>()
 
-  // 1. Собираем уникальные даты в формате 'YYYY-MM-DD' для корректной сортировки
   tables.forEach((table) => {
     const allEvents = [...table.orders, ...table.reservations]
     allEvents.forEach((event) => {
       const timeStr = 'start_time' in event ? event.start_time : event.seating_time
       if (timeStr) {
         const d = new Date(timeStr)
-        // Приводим к формату YYYY-MM-DD, чтобы стандартная сортировка строк работала правильно
         const year = d.getFullYear()
         const month = String(d.getMonth() + 1).padStart(2, '0')
         const day = String(d.getDate()).padStart(2, '0')
@@ -89,12 +64,10 @@ const getAvailableDates = (tables: Tables[]): DateItem[] => {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
-  // 2. Сортируем массив дат. Стандартная сортировка строк для формата 'YYYY-MM-DD' работает идеально.
   return Array.from(datesSet)
     .sort()
     .map((dateString) => {
-      // 3. После сортировки форматируем каждую дату для отображения
-      const dateObj = new Date(dateString + 'T00:00:00') // Добавляем время, чтобы избежать проблем с часовыми поясами
+      const dateObj = new Date(dateString + 'T00:00:00')
 
       const dateLabel = `${dateObj.getDate()} ${months[dateObj.getMonth()]}`
       let dayLabel = ''
@@ -113,7 +86,6 @@ const getAvailableDates = (tables: Tables[]): DateItem[] => {
     })
 }
 
-// Фильтрация и сортировка таблиц по выбранной дате и зоне
 const filteredTables = computed(() => {
   if (!selectDate.value) return []
 
@@ -163,7 +135,6 @@ const filteredTables = computed(() => {
   )
 })
 
-// Загрузка таблиц с сервера
 const getTables = async () => {
   try {
     const response = await fetch('https://c8771ba3b2dc4d20.mokky.dev/item')
@@ -190,7 +161,6 @@ onMounted(() => {
     <div class="md:px-5 px-2.5 my-8 space-y-4">
       <h1 class="text-xl font-bold">Бронирования</h1>
 
-      <!-- Даты -->
       <div>
         <span class="text-sm text-white/64">Дата</span>
         <ul class="space-y-1 flex items-center gap-2 mt-1">
@@ -208,7 +178,6 @@ onMounted(() => {
         </ul>
       </div>
 
-      <!-- Зоны -->
       <div>
         <span class="text-sm text-white/64">Отображаемые зоны</span>
         <ul class="space-y-1 flex items-center gap-2 mt-1">

@@ -1,24 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Icon } from '@iconify/vue'
+import type { Event } from '@/interfaces/Event'
 
-interface Event {
-  id: string | number
-  dayId: number
-  startHour: number
-  startMinute: number
-  duration: number
-  name?: string
-  title: string
-  tableNumber: string
-  capacity: number
-  phone_number: string
-  status: string
-  source: 'order' | 'reservation'
-  color: number[]
-  overlapCount?: number
-  overlapIndex?: number
-}
 const props = defineProps<{
   event: Event
   minHour: number
@@ -33,13 +17,12 @@ const eventStyle = computed(() => {
   const top = (startOffsetInMinutes / props.minutesPerRow) * props.rowHeight
   const height = (props.event.duration / props.minutesPerRow) * props.rowHeight
 
-  // Для наложения ширина всегда 100%, смещение по left 0
   return {
     top: `${top}px`,
     height: `${height}px`,
     width: `100%`,
     left: `0px`,
-    zIndex: 10 + (props.event.overlapIndex || 0), // можно использовать для стэка
+    zIndex: 10 + (props.event.overlapIndex || 0),
     position: 'absolute',
   }
 })
